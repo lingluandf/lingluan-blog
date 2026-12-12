@@ -14,7 +14,10 @@
   .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:16px}
   .card h2{font-size:15px;margin-bottom:14px}
   label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
-  input[type=text],input[type=password],textarea,select{width:100%;border:1px solid var(--line);border-radius:7px;padding:8px 10px;font:inherit;background:#fff}
+  input[type=text],input[type=password],input[type=search],input[type=date],textarea,select{width:100%;border:1px solid var(--line);border-radius:7px;padding:8px 10px;font:inherit;background:#fff}
+  .atlas-record summary{cursor:pointer;overflow-wrap:anywhere}
+  .atlas-record p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
+  #atlasForm{scroll-margin-top:20px}
   textarea{min-height:70px;resize:vertical}
   .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .row3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
@@ -61,6 +64,7 @@
       <button data-tab="paper">Agent 文章</button>
       <button data-tab="messages">留言</button>
       <button data-tab="memory">记忆</button>
+      <button data-tab="atlas">星图发布</button>
       <button data-tab="settings">模型</button>
     </div>
 
@@ -75,11 +79,7 @@
     <div id="tab-about" class="tab hide">
       <div class="card">
         <h2>关于我</h2>
-        <label>一句话简介</label><input type="text" id="aboutSummary">
-        <label>主标题</label><input type="text" id="aboutHeading">
-        <label>正文段落（每行一段）</label><textarea id="aboutParagraphs" rows="6"></textarea>
-        <label>技能（JSON 数组）</label><textarea id="aboutSkills" rows="6"></textarea>
-        <label>成长记录（JSON 数组）</label><textarea id="aboutTimeline" rows="6"></textarea>
+        <label for="aboutAge">年龄</label><input type="number" id="aboutAge" min="1" max="120" step="1" required>
       </div>
     </div>
 
@@ -128,6 +128,39 @@
         <h2>已记住的内容</h2>
         <p class="status">模型从对话里提炼出来的条目。习惯和经验跨项目通用，其余留在各自项目里。作废的条目不显示。</p>
         <div id="knowledgeList"></div>
+      </div>
+    </div>
+
+    <div id="tab-atlas" class="tab hide">
+      <div class="card">
+        <h2>星图记录</h2>
+        <div id="atlasEntries"></div>
+        <button type="button" class="ghost" id="atlasCreate">新建公开稿</button>
+      </div>
+      <form class="card hide" id="atlasForm">
+        <h2 id="atlasEditorTitle">编辑公开稿</h2>
+        <div class="row">
+          <div><label for="atlasProject">项目</label><input type="text" id="atlasProject" maxlength="48" required></div>
+          <div><label for="atlasDate">事项发生日期</label><input type="date" id="atlasDate" required></div>
+        </div>
+        <label for="atlasTitle">公开标题</label><input type="text" id="atlasTitle" maxlength="100" required>
+        <label for="atlasSummary">公开摘要</label><textarea id="atlasSummary" maxlength="1000" required></textarea>
+        <label for="atlasTopics">关联主题，以逗号分隔</label><input type="text" id="atlasTopics" maxlength="180">
+        <label for="atlasHref">公开出处</label>
+        <select id="atlasHref"><option value="">无链接</option><option value="/#/projects">项目页</option><option value="/#/paper">Agent 论文</option><option value="/#/notes">笔记</option><option value="/#/gallery">图库</option><option value="/#/guestbook">留言板</option><option value="/#/neural">星图</option><option value="https://aurora.lingluandf.online/">AURORA 官网</option><option value="https://chaoxingxxt.lingluandf.online/">超星 AI 官网</option></select>
+        <div class="bar">
+          <button type="submit" class="ghost" id="atlasDraft" value="draft">保存草稿</button>
+          <button type="submit" value="published">发布到星图</button>
+          <button type="button" class="ghost" id="atlasCancel">关闭编辑</button>
+        </div>
+        <p class="status" id="atlasEditorStatus" role="status"></p>
+      </form>
+      <div class="card">
+        <h2>私有记录</h2>
+        <p class="status">可从同步的知识库和旧星图记录起草。发布前请在公开稿中核对日期并删减私人信息。</p>
+        <label for="atlasSearch">搜索项目、标题或内容</label><input type="search" id="atlasSearch" placeholder="例如 超星学习通插件">
+        <div id="atlasCandidates"></div>
+        <button type="button" class="ghost hide" id="atlasMore">查看更多</button>
       </div>
     </div>
 
@@ -226,11 +259,7 @@ $('addNote').onclick = () => {
 };
 
 function renderAbout() {
-  $('aboutSummary').value = site.about.summary || '';
-  $('aboutHeading').value = site.about.heading || '';
-  $('aboutParagraphs').value = (site.about.paragraphs || []).join('\n');
-  $('aboutSkills').value = JSON.stringify(site.about.skills || [], null, 2);
-  $('aboutTimeline').value = JSON.stringify(site.about.timeline || [], null, 2);
+  $('aboutAge').value = site.about?.age ?? 18;
 }
 
 function renderPaper() {
@@ -248,23 +277,19 @@ function renderGallery() {
     div.innerHTML = `
       <div class="item-head">
         <span style="display:flex;gap:10px;align-items:center">
-          <img class="thumb" src="/images/gallery/${escapeAttr(item.file)}" alt="">
+          <img class="thumb" src="/images/gallery/${escapeAttr(item.thumb || item.file)}" alt="">
           <strong>${escapeHtml(item.title)}</strong>
         </span>
         <button class="danger" data-del="${i}">删除</button></div>
       <div class="row3">
         <div><label>文件名</label><input type="text" data-f="file" value="${escapeAttr(item.file)}"></div>
         <div><label>标题</label><input type="text" data-f="title" value="${escapeAttr(item.title)}"></div>
-        <div><label>比例</label><select data-f="ratio">
-          <option ${item.ratio === 'portrait' ? 'selected' : ''}>portrait</option>
-          <option ${item.ratio === 'wide' ? 'selected' : ''}>wide</option>
-          <option ${item.ratio === 'square' ? 'selected' : ''}>square</option>
-        </select></div>
+        <div><label>分类</label><input type="text" data-f="series" value="${escapeAttr(item.series || '')}"></div>
       </div>
+      <label><input type="checkbox" data-f="cover" ${item.cover ? 'checked' : ''}> 加入首页封面轮播</label>
       <label>简介</label><input type="text" data-f="note" value="${escapeAttr(item.note)}">`;
     div.querySelectorAll('[data-f]').forEach((input) => {
-      input.addEventListener('input', () => { item[input.dataset.f] = input.value; });
-      input.addEventListener('change', () => { item[input.dataset.f] = input.value; });
+      input.addEventListener('input', () => { item[input.dataset.f] = input.type === 'checkbox' ? input.checked : input.value; });
     });
     div.querySelector('[data-del]').onclick = () => { gallery.splice(i, 1); renderGallery(); };
     box.appendChild(div);
@@ -293,11 +318,8 @@ $('fileInput').onchange = async (e) => {
 };
 
 function collectForms() {
-  site.about.summary = $('aboutSummary').value;
-  site.about.heading = $('aboutHeading').value;
-  site.about.paragraphs = $('aboutParagraphs').value.split('\n').filter((s) => s.trim());
-  site.about.skills = JSON.parse($('aboutSkills').value || '[]');
-  site.about.timeline = JSON.parse($('aboutTimeline').value || '[]');
+  if (!$('aboutAge').validity.valid) throw new Error('年龄请填写 1 到 120 之间的整数');
+  site.about = { age: $('aboutAge').valueAsNumber };
   site.agentPaper.title = $('paperTitle').value;
   site.agentPaper.lead = $('paperLead').value;
   site.agentPaper.sections = JSON.parse($('paperSections').value || '[]');
@@ -338,6 +360,7 @@ document.querySelectorAll('.tabs button').forEach((btn) => {
     $('tab-' + btn.dataset.tab).classList.remove('hide');
     if (btn.dataset.tab === 'messages') renderMessages();
     if (btn.dataset.tab === 'memory') { loadSessions(); loadKnowledge(); }
+    if (btn.dataset.tab === 'atlas') loadAtlas();
     if (btn.dataset.tab === 'settings') loadSettings();
   };
 });
@@ -411,6 +434,91 @@ $('summarizeBtn').onclick = async () => {
 };
 
 const KIND_LABEL = { preference: '习惯', pitfall: '坑', decision: '决定', insight: '经验', progress: '进度', output: '交付' };
+
+let atlasCandidates = [];
+let atlasVisible = 15;
+let atlasEditing = null;
+
+function editAtlas(entry = {}) {
+  atlasEditing = { id: entry.id || 'atlas_' + crypto.randomUUID(), source: entry.source || '' };
+  $('atlasProject').value = entry.project || '';
+  $('atlasDate').value = entry.date || '';
+  $('atlasTitle').value = entry.title || '';
+  $('atlasSummary').value = entry.summary || '';
+  $('atlasTopics').value = (entry.topics || []).join('，');
+  $('atlasHref').value = entry.href || '';
+  $('atlasDraft').textContent = entry.published ? '撤下并保存草稿' : '保存草稿';
+  $('atlasEditorTitle').textContent = entry.id ? '编辑公开稿' : '新建公开稿';
+  $('atlasEditorStatus').textContent = '';
+  $('atlasForm').classList.remove('hide');
+  $('atlasForm').scrollIntoView({ block: 'start' });
+  $('atlasProject').focus({ preventScroll: true });
+}
+
+function showAtlasCandidates() {
+  const query = $('atlasSearch').value.trim().toLowerCase();
+  const matches = atlasCandidates.filter(item => [item.project, item.title, item.summary].some(value => value.toLowerCase().includes(query)));
+  const list = $('atlasCandidates');
+  list.innerHTML = matches.slice(0, atlasVisible).map((item, index) => `
+    <details class="atlas-record item"><summary>${escapeHtml(item.title)} <span class="status">${escapeHtml(item.project)} · ${escapeHtml(item.recordedAt.slice(0, 10))}${item.status === 'dropped' ? ' · 已归档' : ''}</span></summary>
+    <p>${escapeHtml(item.summary)}</p><button type="button" class="ghost" data-candidate="${index}">起草公开稿</button></details>`).join('') || '<p class="status">没有匹配的记录。</p>';
+  list.querySelectorAll('[data-candidate]').forEach(button => {
+    button.onclick = () => {
+      const { source, project, title } = matches[Number(button.dataset.candidate)];
+      editAtlas({ source, project, title });
+    };
+  });
+  $('atlasMore').classList.toggle('hide', matches.length <= atlasVisible);
+}
+
+async function loadAtlas() {
+  const list = $('atlasEntries');
+  list.textContent = '读取中…';
+  try {
+    const response = await api('/atlas');
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || '读取星图失败');
+    list.innerHTML = data.entries.map((item, index) => `
+      <div class="item item-head"><div><strong>${escapeHtml(item.title)}</strong>
+      <div class="status">${escapeHtml(item.project)} · ${escapeHtml(item.date)} · ${item.published ? '已发布' : '草稿'}</div></div>
+      <button type="button" class="ghost" data-atlas-entry="${index}">编辑</button></div>`).join('') || '<p class="status">还没有公开稿。</p>';
+    list.querySelectorAll('[data-atlas-entry]').forEach(button => {
+      button.onclick = () => editAtlas(data.entries[Number(button.dataset.atlasEntry)]);
+    });
+    atlasCandidates = data.candidates;
+    showAtlasCandidates();
+  } catch (error) {
+    list.textContent = error.message;
+  }
+}
+
+$('atlasCreate').onclick = () => editAtlas();
+$('atlasCancel').onclick = () => $('atlasForm').classList.add('hide');
+$('atlasSearch').oninput = () => { atlasVisible = 15; showAtlasCandidates(); };
+$('atlasMore').onclick = () => { atlasVisible += 15; showAtlasCandidates(); };
+$('atlasForm').onsubmit = async event => {
+  event.preventDefault();
+  const published = event.submitter?.value === 'published';
+  if (published && !window.confirm('确认把标题、摘要和主题发布给博客访客？')) return;
+  const buttons = [...$('atlasForm').querySelectorAll('button')];
+  buttons.forEach(button => { button.disabled = true; });
+  const payload = {
+    ...atlasEditing, published, project: $('atlasProject').value, date: $('atlasDate').value,
+    title: $('atlasTitle').value, summary: $('atlasSummary').value, topics: $('atlasTopics').value, href: $('atlasHref').value,
+  };
+  try {
+    const response = await api('/atlas', { method: 'POST', body: JSON.stringify(payload) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || '保存失败');
+    $('atlasDraft').textContent = published ? '撤下并保存草稿' : '保存草稿';
+    $('atlasEditorStatus').textContent = published ? '已发布到星图。' : '草稿已保存。';
+    await loadAtlas();
+  } catch (error) {
+    $('atlasEditorStatus').textContent = error.message;
+  } finally {
+    buttons.forEach(button => { button.disabled = false; });
+  }
+};
 
 async function loadKnowledge() {
   const box = $('knowledgeList');

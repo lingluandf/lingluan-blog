@@ -140,7 +140,7 @@ async function main() {
     else console.error('失败:', item.title, await res.text());
   }
 
-  const stats = await fetch(`${API}/stats`).then((r) => r.json());
+  const stats = await fetch(`${API}/stats`, { headers: { Authorization: `Bearer ${TOKEN}` } }).then((r) => r.json());
   console.log(`写入 ${ok} 条，当前总数 ${stats.total}，突触 ${stats.edges}`);
 }
 

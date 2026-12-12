@@ -238,6 +238,22 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (p === '/admin/api/atlas' && (req.method === 'GET' || req.method === 'POST')) {
+    try {
+      const init = {
+        method: req.method,
+        headers: { Authorization: `Bearer ${NEURAL_TOKEN}`, 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(15000),
+      };
+      if (req.method === 'POST') init.body = (await readBody(req, 8192)).toString('utf8');
+      const result = await fetch(`${NEURAL_API}/atlas/editorial`, init);
+      sendJSON(res, result.status, await result.json());
+    } catch {
+      sendJSON(res, 502, { ok: false, error: '星图服务暂时无法连接' });
+    }
+    return;
+  }
+
   if (p === '/admin/api/messages' && req.method === 'GET') {
     try {
       const r = await fetch(`${NEURAL_API}/messages?limit=100`);

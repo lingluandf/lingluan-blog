@@ -1,10 +1,10 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// 本地开发 / 预览时把神经元 API 转发到线上（用 IP 绕开本机 DNS 缓存问题）
+// 本地可以指向独立测试服务，日常预览沿用线上 API。
 const neuralProxy = {
   '/neural-api': {
-    target: 'https://47.238.233.55',
+    target: process.env.NEURAL_DEV_API || 'https://lingluandf.online',
     changeOrigin: true,
     secure: false,
   },

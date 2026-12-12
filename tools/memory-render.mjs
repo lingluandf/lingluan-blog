@@ -32,6 +32,14 @@ const TARGETS = [
     title: '凌乱的风',
     mode: 'prefs',
   },
+  {
+    // 音频模块（AURORA）。projects/ 后面的目录名是 MiMo 给该工作区生成的项目 id，
+    // 换机器或重建项目会变，届时同步改这里。
+    file: path.join(HOME, '.local/share/mimocode/memory/projects/c4d7c03c-1e03-4f20-9100-b2f064d81e6c/MEMORY.md'),
+    projects: ['aurora'],
+    title: '音频模块 AURORA',
+    mode: 'full',
+  },
 ];
 
 const BEGIN = '<!-- auto-memory:begin -->';
@@ -167,8 +175,8 @@ function mergeIntoFile(file, block) {
   let existing = '';
   try { existing = fs.readFileSync(file, 'utf8'); } catch { /* 新文件 */ }
 
-  const startIdx = existing.indexOf(BEGIN);
-  const endIdx = existing.indexOf(END);
+  const startIdx = existing.lastIndexOf(BEGIN);
+  const endIdx = existing.lastIndexOf(END);
 
   let out;
   if (startIdx !== -1 && endIdx !== -1) {

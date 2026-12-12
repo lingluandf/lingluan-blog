@@ -1,474 +1,308 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDown, ArrowUpRight, ChevronRight, Search, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Activity, CircleDot, GitBranch, Pause, Play, RotateCcw, X } from 'lucide-react';
-import { NeuronScene } from './NeuronScene';
+import GalaxyMap, { useGalaxyLayout } from './GalaxyMap';
 import './neural.css';
 
-const API = '/neural-api';
+const dateLabel = date => date.replaceAll('-', '.');
+const searchKey = text => text.toLowerCase().replace(/\s+/gu, '');
+const empty = [];
 
-function formatDate(iso) {
-  const d = new Date(iso);
-  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function formatDateTime(iso) {
-  const d = new Date(iso);
-  return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-}
+const SAMPLE_ATLAS_ENTRIES = [
+  {
+    id: 'blog-notes-agent',
+    project: '个人博客',
+    date: '2026-09-16',
+    title: '让 Agent 帮着自学的几个习惯',
+    summary: '背景写清楚，任务拆小，盯住每一步工具输出，最后对一遍结果；也记下 AI 帮不上忙的地方。',
+    topics: ['Agent', '笔记'],
+    href: '/#/notes',
+  },
+  {
+    id: 'blog-notes-pc',
+    project: '个人博客',
+    date: '2026-09-28',
+    title: '把一台旧电脑重新装好的晚上',
+    summary: '从拆机清灰到重装系统，记一下这台老机器是怎么救回来的。',
+    topics: ['装机排障', '笔记'],
+    href: '/#/notes',
+  },
+  {
+    id: 'blog-gallery',
+    project: '个人博客',
+    date: '2026-10-21',
+    title: '摄影集放上 13 张猫和街景',
+    summary: '挑了 13 张调好色的照片，分「猫」和「街景」两组放上摄影页。',
+    topics: ['摄影', '个人博客'],
+    href: '/#/gallery',
+  },
+  {
+    id: 'blog-paper',
+    project: '个人博客',
+    date: '2026-11-04',
+    title: 'Agent 自学笔记单独成页',
+    summary: '把平时用 Agent 的习惯拆成先说清楚要什么、拆开一步步跑、拿结果去对账三部分。',
+    topics: ['Agent', '个人博客'],
+    href: '/#/paper',
+  },
+  {
+    id: 'blog-neural',
+    project: '个人博客',
+    date: '2026-11-04',
+    title: '博客加上神经元星图',
+    summary: '把做过的项目、踩过的坑和记下的东西放进一个 3D 星图里。',
+    topics: ['星图', '个人博客'],
+    href: '/#/neural',
+  },
+  {
+    id: 'blog-guestbook',
+    project: '个人博客',
+    date: '2026-11-05',
+    title: '留言板支持免登录留言',
+    summary: '不用登录就能直接留言，发出来后可以在后台管理。',
+    topics: ['留言板', '个人博客'],
+    href: '/#/guestbook',
+  },
+  {
+    id: 'aurora-listing',
+    project: 'AURORA',
+    date: '2026-11-09',
+    title: '项目页更新 AURORA v1.5.0',
+    summary: '博客项目页同步了 AURORA v1.5.0，给正在播放的 Android 音轨挂上六段均衡。',
+    topics: ['Android 音频', 'LSPosed'],
+    href: '/#/projects',
+  },
+  {
+    id: 'aurora-endpoint',
+    project: 'AURORA',
+    date: '2026-11-12',
+    title: 'AURORA 空间音频末端挂载',
+    summary: '按播放会话实时挂六段均衡，开着空间音频也能在音轨末端生效，关掉就恢复原样。',
+    topics: ['Android 音频', 'LSPosed'],
+    href: '/#/projects',
+  },
+  {
+    id: 'chaoxing-sync',
+    project: '超星学习通插件',
+    date: '2026-11-20',
+    title: '题库增量拉取与考试兜底',
+    summary: '共享题库改成增量拉取，考试模式加上了超时重试和中断恢复。',
+    topics: ['Windows 客户端', '共享题库'],
+    href: 'https://chaoxingxxt.lingluandf.online/',
+  },
+  {
+    id: 'chaoxing-392',
+    project: '超星学习通插件',
+    date: '2026-11-26',
+    title: '超星 AI 桌面客户端 3.9.2',
+    summary: '超星 AI 官网提供 Windows 3.9.2 安装包，支持自动播课、AI 答题和共享题库。',
+    topics: ['Windows 客户端', '共享题库'],
+    href: 'https://chaoxingxxt.lingluandf.online/',
+  },
+];
 
 export default function NeuralPage() {
-  const canvasRef = useRef(null);
-  const sceneRef = useRef(null);
-  const wrapRef = useRef(null);
-
-  const [graph, setGraph] = useState({ nodes: [], edges: [] });
-  const [stats, setStats] = useState(null);
-  const [scope, setScope] = useState(null);
-  const [view, setView] = useState({ category: '编程', project: '学习通' });
-  // SSE 回调在 effect 里注册，闭包会拿到旧的 view，用 ref 保持最新
-  const viewRef = useRef(view);
-  useEffect(() => {
-    viewRef.current = view;
-  }, [view]);
-  const [hovered, setHovered] = useState(null);
-  const [selectedUid, setSelectedUid] = useState(null);
-  const selected = useMemo(() => graph.nodes.find((n) => n.uid === selectedUid) || null, [graph.nodes, selectedUid]);
+  const [entries, setEntries] = useState(empty);
+  const [localPreview, setLocalPreview] = useState(false);
   const [status, setStatus] = useState('loading');
-  const [switching, setSwitching] = useState(false);
-  const [error, setError] = useState(null);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [lastUpdate, setLastUpdate] = useState(null);
-  const [dark, setDark] = useState(() => (document.documentElement.dataset.theme || 'light') === 'dark');
+  const [request, setRequest] = useState(0);
+  const [project, setProject] = useState('');
+  const [search, setSearch] = useState('');
+  const [cutoff, setCutoff] = useState('');
+  const [selection, setSelection] = useState(null);
+  const detailRef = useRef(null);
+  const triggerRef = useRef(null);
+  const { points, projectColors } = useGalaxyLayout(entries);
 
-  const [timeValue, setTimeValue] = useState(1);
-  const [playing, setPlaying] = useState(false);
-
-  const range = useMemo(() => {
-    if (!graph.nodes.length) return { start: Date.now() - 86400000, end: Date.now() };
-    const times = graph.nodes.map((n) => Date.parse(n.createdAt));
-    return { start: Math.min(...times), end: Math.max(...times) };
-  }, [graph.nodes]);
-
-  const cursorTs = useMemo(() => {
-    const span = range.end - range.start || 1;
-    return range.start + span * timeValue;
-  }, [range, timeValue]);
-
-  // Esc 关闭详情：桌面端必须能只用键盘退出
   useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape') setSelectedUid(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
-  // 主题跟随博客
-  useEffect(() => {
-    const target = document.documentElement;
-    const observer = new MutationObserver(() => {
-      setDark((target.dataset.theme || 'light') === 'dark');
-    });
-    observer.observe(target, { attributes: true, attributeFilter: ['data-theme'] });
-    return () => observer.disconnect();
-  }, []);
-
-  // 先取分类与项目，再按当前视图拉图
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        const sc = await fetch(`${API}/scope`).then((r) => r.json());
-        if (!alive) return;
-        setScope(sc);
-        const first = sc.categories?.[0];
-        const proj = first?.projects?.[0]?.name || '';
-        setView((v) => (v.project || v.category ? v : { category: first?.category || '编程', project: proj }));
+    const controller = new AbortController();
+    setStatus('loading');
+    fetch('/neural-api/atlas', { signal: controller.signal, cache: 'no-store' })
+      .then(response => {
+        if (!response.ok) throw new Error('星图读取失败');
+        return response.json();
+      })
+      .then(data => {
+        if (!Array.isArray(data.entries)) throw new Error('星图记录格式有误');
+        setEntries(data.entries);
+        setLocalPreview(data.localPreview === true);
         setStatus('ready');
-      } catch {
-        if (alive) setStatus('error');
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  // 视图切换时重新拉取，一次只渲染一个项目
-  useEffect(() => {
-    if (status !== 'ready') return undefined;
-    let alive = true;
-    setSwitching(true);
-    setError(null);
-    (async () => {
-      try {
-        const params = new URLSearchParams();
-        if (view.project) params.set('project', view.project);
-        else if (view.category) params.set('category', view.category);
-        params.set('limit', '600');
-        const [g, st] = await Promise.all([
-          fetch(`${API}/graph?${params}`).then((r) => r.json()),
-          fetch(`${API}/stats`).then((r) => r.json()),
-        ]);
-        if (!alive) return;
-        setGraph(g);
-        setStats(st);
-        setTimeValue(1);
-        setSelectedUid(null);
-        setLastUpdate(new Date());
-      } catch {
-        if (alive) setError('星图数据暂时取不到，可能是网络或服务未响应。');
-      } finally {
-        if (alive) setSwitching(false);
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [view, status, reloadKey]);
-
-  // 初始化场景（只在就绪时建一次）
-  useEffect(() => {
-    if (status !== 'ready' || !canvasRef.current) return undefined;
-    const scene = new NeuronScene(canvasRef.current, {
-      onHover: (node) => setHovered(node),
-      onSelect: (uid) => setSelectedUid(uid),
-    });
-    sceneRef.current = scene;
-    scene.setTheme(dark);
-    if (graph.nodes.length) scene.setData(graph.nodes, graph.edges);
-
-    const ro = new ResizeObserver(() => scene.resize());
-    if (wrapRef.current) ro.observe(wrapRef.current);
-
-    return () => {
-      ro.disconnect();
-      scene.dispose();
-      sceneRef.current = null;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status]);
-
-  // 数据变化只更新网络，不重建场景
-  useEffect(() => {
-    sceneRef.current?.setData(graph.nodes, graph.edges);
-  }, [graph]);
-
-  useEffect(() => {
-    sceneRef.current?.setTheme(dark);
-  }, [dark]);
-
-  // 时间轴
-  useEffect(() => {
-    if (!sceneRef.current || status !== 'ready') return;
-    // 始终跟随指针位置，松手后不能跳回全量
-    sceneRef.current.setTimeFilter(cursorTs);
-  }, [cursorTs, status]);
-
-  // 回放
-  useEffect(() => {
-    if (!playing) return undefined;
-    let raf;
-    let last = performance.now();
-    const step = (now) => {
-      const dt = now - last;
-      last = now;
-      setTimeValue((v) => {
-        const next = v + dt / 14000;
-        if (next >= 1) {
-          setPlaying(false);
-          return 1;
-        }
-        return next;
+      })
+      .catch(error => {
+        if (error.name !== 'AbortError') setStatus('error');
       });
-      raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [playing]);
+    return () => controller.abort();
+  }, [request]);
 
-  // 实时流
+  const dates = useMemo(() => [...new Set(entries.map(entry => entry.date))].sort(), [entries]);
+  const latestIndex = dates.length - 1;
+  const dateIndex = cutoff ? Math.max(0, dates.indexOf(cutoff)) : latestIndex;
+  const needleDate = dates[dateIndex];
+  const query = useMemo(() => searchKey(search), [search]);
+  const visible = useMemo(() => entries.filter(entry => (!project || entry.project === project) &&
+    (!needleDate || entry.date <= needleDate) &&
+    (!query || [entry.title, entry.summary, entry.project, ...entry.topics].some(text => searchKey(text).includes(query)))),
+    [entries, project, needleDate, query]);
+  const selected = useMemo(() => visible.find(entry => entry.id === selection) || null, [visible, selection]);
+  const related = useMemo(() => (selected ? visible.flatMap(entry => {
+    if (entry.id === selected.id || entry.project !== selected.project) return [];
+    const topics = selected.topics.filter(topic => entry.topics.includes(topic));
+    return topics.length ? [{ entry, topics }] : [];
+  }) : empty), [selected, visible]);
+
   useEffect(() => {
-    if (status !== 'ready') return undefined;
-    let es;
-    try {
-      es = new EventSource(`${API}/stream`);
-      es.addEventListener('neuron', (ev) => {
-        const payload = JSON.parse(ev.data);
-        const cur = viewRef.current;
-        const node = payload.node;
-        // 只接收当前视图范围内的节点，否则看博客时会冒出学习通的记忆
-        const inScope = cur.project
-          ? node.project === cur.project
-          : cur.category
-            ? node.category === cur.category
-            : true;
-        if (!inScope) return;
-        setGraph((prev) => {
-          if (prev.nodes.some((n) => n.uid === node.uid)) return prev;
-          const known = new Set(prev.nodes.map((n) => n.uid));
-          known.add(node.uid);
-          const edges = payload.edges.filter((e) => known.has(e.source) && known.has(e.target));
-          return { nodes: [...prev.nodes, node], edges: [...prev.edges, ...edges] };
-        });
-        setStats((prev) => (prev ? { ...prev, total: prev.total + 1, today: prev.today + 1, edges: prev.edges + payload.edges.length } : prev));
-      });
-      es.onerror = () => {
-        es.close();
-      };
-    } catch {
-      /* 实时流不可用时静默降级 */
+    if (!selection || !detailRef.current) return;
+    detailRef.current.focus({ preventScroll: true });
+    const rect = detailRef.current.getBoundingClientRect();
+    if (rect.top < 72 || rect.bottom > window.innerHeight - 16) {
+      detailRef.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
-    return () => es?.close();
-  }, [status]);
+  }, [selection]);
 
-  const visibleCount = useMemo(
-    () => graph.nodes.filter((n) => Date.parse(n.createdAt) <= cursorTs).length,
-    [graph.nodes, cursorTs]
-  );
+  function selectEntry(id, trigger) {
+    triggerRef.current = trigger;
+    setSelection(id);
+  }
 
-  const recent = useMemo(
-    () => graph.nodes.slice().sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 7),
-    [graph.nodes]
-  );
+  function closeDetail() {
+    setSelection(null);
+    if (triggerRef.current?.isConnected) triggerRef.current.focus();
+  }
 
-  const timelineMarks = useMemo(() => {
-    const span = range.end - range.start;
-    if (!span) return [];
-    const marks = [];
-    const steps = 4;
-    for (let i = 0; i <= steps; i += 1) {
-      const ts = range.start + (span * i) / steps;
-      marks.push({ pos: i / steps, label: formatDate(new Date(ts).toISOString()) });
-    }
-    return marks;
-  }, [range]);
+  function resetFilters() {
+    setProject('');
+    setSearch('');
+    setCutoff('');
+    setSelection(null);
+  }
+
+  function loadSamplePreview() {
+    setEntries(SAMPLE_ATLAS_ENTRIES);
+    setLocalPreview(true);
+    resetFilters();
+    setStatus('ready');
+  }
+
+  function retryLiveAtlas() {
+    setLocalPreview(false);
+    setSelection(null);
+    setRequest(value => value + 1);
+  }
 
   return (
-    <div className={`neural-page ${dark ? 'is-dark' : 'is-light'}`}>
-      <header className="neural-head">
-        <div className="neural-head-left">
-          <Link to="/" className="neural-back">
-            <ArrowLeft size={15} /> 返回
-          </Link>
-          <div className="neural-title">
-            <h1>神经元</h1>
-            <span className="neural-sub">AGENT NEURAL MAP</span>
+    <article className="atlas-page" onKeyDown={event => { if (event.key === 'Escape' && selected) closeDetail(); }}>
+      <div className="atlas-shell">
+        <header className="atlas-header">
+          <div>
+            <h1>神经元星图</h1>
+            <p>{localPreview ? '离线示例数据，仅作 3D 效果预览。' : '按项目和时间记录做过的东西，点亮星点可以打开详情。'}</p>
           </div>
-        </div>
-        <div className="neural-head-right">
-          <span className={`neural-live ${status === 'ready' ? 'is-on' : ''}`}>
-            <i /> {status === 'ready' ? '实时连接' : status === 'error' ? '连接失败' : '连接中'}
-            {lastUpdate && <em>{lastUpdate.toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' })}</em>}
-          </span>
-          <button className="neural-ghost neural-ghost-labeled" onClick={() => sceneRef.current?.resetView()}>
-            <RotateCcw size={14} />
-            <span>复位视角</span>
-          </button>
-        </div>
-      </header>
-
-      <div className="neural-scope">
-        {scope?.categories?.map((cat) => (
-          <button
-            key={cat.category}
-            className={`neural-cat ${view.category === cat.category ? 'is-on' : ''}`}
-            onClick={() => setView({ category: cat.category, project: cat.projects?.[0]?.name || '' })}
-          >
-            {cat.category}
-            <i>{cat.total}</i>
-          </button>
-        ))}
-        <span className="neural-scope-sep" />
-        {(scope?.categories?.find((c) => c.category === view.category)?.projects || []).map((p) => (
-          <button
-            key={p.name}
-            className={`neural-proj ${view.project === p.name ? 'is-on' : ''}`}
-            onClick={() => setView({ category: view.category, project: p.name })}
-          >
-            {p.name}
-            <i>{p.count}</i>
-          </button>
-        ))}
-      </div>
-
-      <div className="neural-body">
-        <aside className="neural-panel neural-stats">
-          <div className="neural-stat">
-            <span className="neural-stat-label">神经元</span>
-            <strong>{stats ? stats.total : '—'}</strong>
-          </div>
-          <div className="neural-stat">
-            <span className="neural-stat-label">突触</span>
-            <strong>{stats ? stats.edges : '—'}</strong>
-          </div>
-          <div className="neural-stat">
-            <span className="neural-stat-label">今日新增</span>
-            <strong className="is-warm">{stats ? `+${stats.today}` : '—'}</strong>
-          </div>
-          <div className="neural-stat">
-            <span className="neural-stat-label">会话</span>
-            <strong>{stats ? stats.sessions : '—'}</strong>
-          </div>
-          <div className="neural-tags">
-            <span className="neural-stat-label">活跃标签</span>
-            <div className="neural-tag-list">
-              {stats?.topTags?.map((tag) => (
-                <span key={tag.name} className="neural-tag">
-                  {tag.name}
-                  <i>{tag.count}</i>
-                </span>
-              ))}
+          <button type="button" className="atlas-jump" onClick={() => {
+            document.getElementById('atlas-directory')?.scrollIntoView({ block: 'start' });
+            document.getElementById('atlas-search')?.focus({ preventScroll: true });
+          }}>查找记录 <ArrowDown size={16} /></button>
+        </header>
+        <div className="atlas-workspace">
+          <section className="atlas-observatory" aria-label="星图与时间轴">
+            <div className="atlas-toolbar">
+              <label htmlFor="atlas-project">项目</label>
+              <select id="atlas-project" value={project} onChange={event => {
+                setProject(event.target.value);
+                setSelection(null);
+              }}>
+                <option value="">所有项目</option>
+                {[...projectColors.keys()].map(name => <option key={name}>{name}</option>)}
+              </select>
+              {status === 'ready' && <span className="atlas-counter" aria-live="polite">{visible.length} 条记录</span>}
             </div>
-          </div>
-        </aside>
-
-        <div className="neural-stage" ref={wrapRef}>
-          <canvas ref={canvasRef} className="neural-canvas" />
-          {status === 'loading' && <div className="neural-hint">正在接入星图…</div>}
-          {switching && <div className="neural-hint neural-hint-soft">正在重组星图…</div>}
-          {error && (
-            <div className="neural-state">
-              <p>{error}</p>
-              <button className="neural-retry" onClick={() => setReloadKey((k) => k + 1)}>重新加载</button>
-            </div>
-          )}
-          {!switching && !error && status === 'ready' && graph.nodes.length === 0 && (
-            <div className="neural-state">
-              <p>这个项目还没有记忆。挑别的时间跟 MiMo 聊几句，星图上就会亮起新的星。</p>
-              <button className="neural-retry" onClick={() => setView({ category: view.category, project: '' })}>
-                看整个分类
-              </button>
-            </div>
-          )}
-          {hovered && !selected && (
-            <div className="neural-tooltip">
-              <span className="neural-tooltip-date">{formatDate(hovered.createdAt)}</span>
-              <strong>{hovered.title}</strong>
-              <span className="neural-tooltip-hint">点击查看详情</span>
-            </div>
-          )}
-          {selected && (
-            <div className="neural-detail">
-              <button className="neural-detail-close" onClick={() => setSelectedUid(null)} aria-label="关闭">
-                <X size={15} />
-              </button>
-              <span className="neural-detail-date">{formatDateTime(selected.createdAt)}</span>
-              <h2>{selected.title}</h2>
-              {selected.summary && <p>{selected.summary}</p>}
-              <div className="neural-detail-tags">
-                {selected.tags.map((t) => (
-                  <span key={t}>{t}</span>
-                ))}
+            {localPreview && status === 'ready' && (
+              <div className="atlas-preview-banner" role="status">
+                <span>本地示例（非线上实时数据）</span>
+                <button type="button" onClick={retryLiveAtlas}>重试接口</button>
               </div>
-              <dl className="neural-detail-meta">
-                <div>
-                  <dt>会话</dt>
-                  <dd>{selected.sessionId || '—'}</dd>
-                </div>
-                <div>
-                  <dt>类型</dt>
-                  <dd>{selected.kind}</dd>
-                </div>
-                <div>
-                  <dt>权重</dt>
-                  <dd>{selected.weight.toFixed(2)}</dd>
-                </div>
-              </dl>
-              <button className="neural-focus" onClick={() => sceneRef.current?.focusOn(selected.uid)}>
-                聚焦这个神经元
-              </button>
-            </div>
-          )}
-        </div>
-
-        <aside className="neural-panel neural-stream">
-          <div className="neural-stream-head">
-            <Activity size={14} />
-            <span>最近活动</span>
-          </div>
-          <ul className="neural-stream-list">
-            {recent.map((node) => (
-              <li
-                key={node.uid}
-                tabIndex={0}
-                role="button"
-                onClick={() => sceneRef.current?.focusOn(node.uid)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    sceneRef.current?.focusOn(node.uid);
-                  }
-                }}
-              >
-                <span className="neural-stream-date">{formatDate(node.createdAt)}</span>
-                <strong>{node.title}</strong>
-                <div className="neural-stream-tags">
-                  {node.tags.slice(0, 2).map((t) => (
-                    <span key={t}>{t}</span>
-                  ))}
-                </div>
-              </li>
-            ))}
-          </ul>
-          <div className="neural-stream-foot">
-            <CircleDot size={12} />
-            <span>由 MiMo 智能体实时写入</span>
-          </div>
-        </aside>
-      </div>
-
-      <footer className="neural-timeline">
-        <div className="neural-timeline-head">
-          <span className="neural-timeline-label">
-            <GitBranch size={13} /> 生长时间线
-          </span>
-          <span className="neural-timeline-count">{visibleCount} / {graph.nodes.length}</span>
-          <div className="neural-timeline-actions">
-            {timeValue < 0.999 && (
-              <button className="neural-jump" onClick={() => { setPlaying(false); setTimeValue(1); }}>
-                回到最新
-              </button>
             )}
-            <button
-              className="neural-play"
-              onClick={() => {
-                if (timeValue >= 1) setTimeValue(0);
-                setPlaying((p) => !p);
-              }}
-            >
-              {playing ? <Pause size={13} /> : <Play size={13} />}
-              {playing ? '暂停' : '回放生长'}
-            </button>
-          </div>
+            <GalaxyMap entries={visible} points={points} selected={selected} related={related} onSelect={selectEntry}>
+              {status === 'ready' && entries.length > 0 && <div className="atlas-legend">
+                {[...projectColors].filter(([name]) => visible.some(entry => entry.project === name)).map(([name, color]) => (
+                  <span key={name}><i style={{ '--star': color }} />{name}</span>
+                ))}
+              </div>}
+              {status === 'loading' && <p className="atlas-map-notice" role="status">正在加载星图…</p>}
+              {status === 'error' && <div className="atlas-map-notice" role="alert">
+                <p>星图接口暂不可用</p>
+                <div className="atlas-notice-actions">
+                  <button type="button" onClick={retryLiveAtlas}>重试</button>
+                  <button type="button" className="atlas-preview-btn" onClick={loadSamplePreview}>看本地示例</button>
+                </div>
+              </div>}
+              {status === 'ready' && !visible.length && (
+                <div className="atlas-map-notice">
+                  <p>{entries.length ? '当前筛选下没有记录' : '暂时还没有公开记录'}</p>
+                  {entries.length > 0 && <button type="button" onClick={resetFilters}>清空筛选</button>}
+                </div>
+              )}
+            </GalaxyMap>
+            {status === 'ready' && needleDate && (
+              <div className="atlas-timeline">
+                <div className="atlas-timeline-head">
+                  <label htmlFor="atlas-date">截至 <strong>{dateLabel(needleDate)}</strong></label>
+                  {dateIndex !== latestIndex && <button type="button" onClick={() => { setCutoff(''); setSelection(null); }}>回到最新</button>}
+                </div>
+                <input id="atlas-date" type="range" min="0" max={latestIndex} value={dateIndex} disabled={!latestIndex}
+                  aria-valuetext={needleDate} onChange={event => {
+                    setCutoff(dates[Number(event.target.value)]);
+                    setSelection(null);
+                  }} />
+                {latestIndex > 0 && <div className="atlas-timeline-dates"><time dateTime={dates[0]}>{dateLabel(dates[0])}</time><time dateTime={dates[latestIndex]}>{dateLabel(dates[latestIndex])}</time></div>}
+              </div>
+            )}
+          </section>
+
+          <section className="atlas-directory" id="atlas-directory" aria-labelledby="atlas-directory-title">
+            <h2 id="atlas-directory-title">项目记录</h2>
+            <label className="atlas-search">
+              <Search size={17} aria-hidden="true" />
+              <input id="atlas-search" type="search" value={search} placeholder="搜索标题、摘要或主题" aria-label="搜索记录"
+                onChange={event => { setSearch(event.target.value); setSelection(null); }} />
+            </label>
+            {selected && (
+              <section className="atlas-detail" tabIndex="-1" ref={detailRef} aria-labelledby="atlas-record-title">
+                <button type="button" className="atlas-close" aria-label="关闭详情" onClick={closeDetail}><X size={18} /></button>
+                <div className="atlas-record-meta"><time dateTime={selected.date}>{dateLabel(selected.date)}</time> <span>{selected.project}</span></div>
+                <h3 id="atlas-record-title">{selected.title}</h3>
+                <p>{selected.summary}</p>
+                {selected.topics.length > 0 && <ul className="atlas-topics" aria-label="主题">{selected.topics.map(topic => <li key={topic}>{topic}</li>)}</ul>}
+                {selected.href?.startsWith('/#/') && <Link to={selected.href.slice(2)} className="atlas-source">查看出处 <ArrowUpRight size={15} /></Link>}
+                {selected.href?.startsWith('https://') && <a href={selected.href} target="_blank" rel="noreferrer" className="atlas-source">查看项目官网 <ArrowUpRight size={15} /></a>}
+                {related.length > 0 && <div className="atlas-related">
+                  <h4>相关记录</h4>
+                  {related.map(({ entry, topics }) => (
+                    <button key={entry.id} type="button" onClick={() => setSelection(entry.id)}>
+                      {entry.title}<small>共同主题 · {topics.join('、')}</small>
+                    </button>
+                  ))}
+                </div>}
+              </section>
+            )}
+            {visible.length > 0 ? (
+              <ul className="atlas-records">
+                {visible.map(entry => (
+                  <li key={entry.id}>
+                    <button type="button" aria-pressed={entry.id === selection} onClick={event => selectEntry(entry.id, event.currentTarget)}>
+                      <i className="atlas-record-dot" style={{ '--star': points.get(entry.id).color }} />
+                      <span className="atlas-record-text">
+                        <span className="atlas-record-meta"><time dateTime={entry.date}>{dateLabel(entry.date)}</time> {entry.project}</span>
+                        <strong>{entry.title}</strong>
+                      </span>
+                      <ChevronRight size={17} aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : status === 'ready' && <p className="atlas-directory-empty">{entries.length ? '换个项目、时间或关键词试试' : '公开记录会显示在这里'}</p>}
+          </section>
         </div>
-        <div className="neural-track" data-playing={playing}>
-          <div className="neural-track-rail" />
-          <div className="neural-track-fill" style={{ width: `${timeValue * 100}%` }} />
-          {timelineMarks.map((mark) => (
-            <span key={mark.label} className="neural-mark" style={{ left: `${mark.pos * 100}%` }}>
-              <i />
-              <em>{mark.label}</em>
-            </span>
-          ))}
-          <div className="neural-needle" style={{ left: `${timeValue * 100}%` }}>
-            <b />
-            <span>{formatDateTime(new Date(cursorTs).toISOString())}</span>
-          </div>
-          <input
-            className="neural-range"
-            type="range"
-            min="0"
-            max="1000"
-            value={Math.round(timeValue * 1000)}
-            onChange={(e) => {
-              setPlaying(false);
-              setTimeValue(Number(e.target.value) / 1000);
-            }}
-            aria-label="时间轴"
-          />
-        </div>
-      </footer>
-    </div>
+      </div>
+    </article>
   );
 }
