@@ -9,7 +9,7 @@
   - `/`：全屏 WebGL 交互风场与体积星核（[WindHero.jsx](src/wind/WindHero.jsx)），点亮后展开「项目 / 笔记 / 摄影 / 星图」节点，下方衔接精选项目、笔记、摄影与星图入口。
   - `/#/projects`：展示 `chaoxing-ai`（Windows 桌面端）、`AURORA v1.5.0`（Android LSPosed）、`LumaCurve` 与 Agent 学习记录。
   - `/#/notes` 与 `/#/paper`：笔记列表支持分类筛选、搜索（`Ctrl/⌘ + K`）与长文目录跳转。
-  - `/#/gallery`：13 张 WebP 摄影作品（含缩略图，按「猫 / 街景」分组与灯箱查看）。
+  - `/#/gallery`：20 张 WebP 摄影作品（含缩略图，按「猫 / 街景 / 风景」分组与灯箱查看）。
   - `/#/neural` 与 `/#/recall`：3D 神经元星图（[GalaxySpace.js](src/neural/GalaxySpace.js)）与四路记忆召回台（[RecallPage.jsx](src/neural/RecallPage.jsx)），支持本地离线示例回退与 2D 降级。
   - `/#/about` 与 `/#/guestbook`：个人简介（仅显示年龄）及免登录访客留言板。
 - 全局样式拆分为 `src/styles/`（`tokens.css`、`base.css`、`components.css`、`pages.css`），非首页与滚动后由 [AmbientField.jsx](src/components/AmbientField.jsx) 渲染动态星空背景（在 `/#/neural` 与 `/#/recall` 自动关闭以避免与 WebGL 抢占帧预算）。

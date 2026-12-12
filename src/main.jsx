@@ -485,7 +485,7 @@ function AboutPage() {
     { name: '超星 AI', meta: 'Python · Windows', detail: '超星学习通 Windows 客户端，支持自动播课、AI 答题和本地题库。', href: 'https://chaoxingxxt.lingluandf.online/', external: true },
     { name: 'LumaCurve', meta: 'Android · Fork', detail: '适配 HyperOS 的自动亮度工具，跟着上游同步。', href: 'https://github.com/shisjsji/LumaCurve', external: true },
     { name: '笔记', meta: '装机 · Agent', detail: '装机排障和用 AI 工具时顺手记的笔记。', to: '/notes' },
-    { name: '摄影', meta: '图库', detail: `共 ${gallery.length} 张照片，拍的主要是猫和街景。`, to: '/gallery' },
+    { name: '摄影', meta: '图库', detail: `共 ${gallery.length} 张照片，拍的主要是猫、街景和风景。`, to: '/gallery' },
     { name: '星图', meta: '3D 节点', detail: '按项目和时间串起来的项目记忆星图。', to: '/neural' },
   ]
   const links = [

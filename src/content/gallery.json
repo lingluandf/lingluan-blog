@@ -134,5 +134,75 @@
     "series": "街景",
     "width": 2048,
     "height": 1536
+  },
+  {
+    "file": "portfolio-14.webp",
+    "thumb": "portfolio-14-small.webp",
+    "title": "秋日高架",
+    "note": "",
+    "ratio": "wide",
+    "series": "街景",
+    "width": 1024,
+    "height": 682
+  },
+  {
+    "file": "portfolio-15.webp",
+    "thumb": "portfolio-15-small.webp",
+    "title": "群山落日",
+    "note": "",
+    "ratio": "wide",
+    "series": "风景",
+    "width": 1024,
+    "height": 768
+  },
+  {
+    "file": "portfolio-16.webp",
+    "thumb": "portfolio-16-small.webp",
+    "title": "逆光狗尾草",
+    "note": "",
+    "ratio": "portrait",
+    "series": "风景",
+    "width": 768,
+    "height": 1024
+  },
+  {
+    "file": "portfolio-17.webp",
+    "thumb": "portfolio-17-small.webp",
+    "title": "日落月季",
+    "note": "",
+    "ratio": "portrait",
+    "series": "风景",
+    "width": 768,
+    "height": 1024
+  },
+  {
+    "file": "portfolio-18.webp",
+    "thumb": "portfolio-18-small.webp",
+    "title": "雾中海湾",
+    "note": "",
+    "ratio": "wide",
+    "series": "风景",
+    "width": 1024,
+    "height": 768
+  },
+  {
+    "file": "portfolio-19.webp",
+    "thumb": "portfolio-19-small.webp",
+    "title": "梧桐秋光",
+    "note": "",
+    "ratio": "wide",
+    "series": "街景",
+    "width": 1024,
+    "height": 767
+  },
+  {
+    "file": "portfolio-20.webp",
+    "thumb": "portfolio-20-small.webp",
+    "title": "雪后湖畔日落",
+    "note": "",
+    "ratio": "wide",
+    "series": "风景",
+    "width": 1024,
+    "height": 768
   }
 ]
